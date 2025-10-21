@@ -1,0 +1,95 @@
+services:
+  mlflow-db:
+    image: postgres:15
+    container_name: lending-club-postgres-db
+    environment:
+      POSTGRES_USER: ${MLFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${MLFLOW_DB_PASSWORD}
+      POSTGRES_DB: ${MLFLOW_DB_NAME}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mlflow_db_data:/var/lib/postgresql/data
+    networks:
+      - mlops-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mlflow-server:
+    build: 
+      context: .
+      dockerfile: Dockerfile.mlflow
+    container_name: lending-club-mlflow-server
+    depends_on:
+      mlflow-db:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+    networks:
+      - mlops-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  prefect-server:
+    image: prefecthq/prefect:3-latest
+    container_name: prefect-server
+    ports:
+      - "4200:4200"
+    env_file:
+      - .env
+    command: prefect server start --host 0.0.0.0
+    depends_on:
+      prefect-db:
+        condition: service_healthy
+    networks:
+      - mlops-network
+
+  prefect-db:
+    image: postgres:15
+    container_name: prefect-postgres
+    environment:
+      POSTGRES_USER: ${PREFECT_DB_USER}
+      POSTGRES_PASSWORD: ${PREFECT_DB_PASSWORD}
+      POSTGRES_DB: ${PREFECT_DB_NAME}
+    ports:
+      - "5433:5432"
+    volumes:
+      - "prefect_db_data:/var/lib/postgresql/data"
+    networks:
+      - mlops-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prefect"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  lending-club-inference-api:
+    build: .
+    container_name: lending-club-inference
+    depends_on:
+      mlflow-server:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    networks:
+      - mlops-network
+
+volumes:
+  mlflow_db_data:
+  prefect_db_data:
+
+networks:
+  mlops-network:
+    driver: bridge

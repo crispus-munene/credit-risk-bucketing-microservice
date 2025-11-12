@@ -84,6 +84,8 @@ def cluster_model(train: pd.DataFrame, test: pd.DataFrame):
     logging.info(f'Final clustered training data: {train.shape}')
     logging.info(f'Final clustered test data: {test.shape}')
 
+    os.makedirs('data/processed', exist_ok=True)
+
     train.to_csv('data/processed/train.csv', index=False)
     test.to_csv('data/processed/test.csv', index=False)
 

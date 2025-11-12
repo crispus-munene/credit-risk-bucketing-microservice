@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import logging
+import os
 from sklearn.model_selection import train_test_split
 
 log_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s" 
@@ -75,6 +76,8 @@ def build_features(df: pd.DataFrame):
     y= df['charged_off']
 
     train, test= train_test_split(df, test_size=0.3, random_state=42, stratify=y)
+
+    os.makedirs('data/interim', exist_ok=True)
 
     train.to_csv('data/interim/train.csv', index=False)
     test.to_csv('data/interim/test.csv', index=False)
